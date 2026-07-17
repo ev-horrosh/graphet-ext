@@ -1,0 +1,190 @@
+name: email_edge_flow
+version: 1
+state_model: AppState
+input_model: AppInput
+output_model: AppResult
+nodes:
+  email_extractor:
+    type: step
+    function: email_extractor
+    timeout: 60.0
+    retries: 1
+  email_classifier:
+    type: step
+    function: email_classifier
+    timeout: 45.0
+    retries: 1
+  route_decisions:
+    type: route
+    selector: state.route_decisions.needs_response_draft
+    routes:
+      'yes': knowledge_enricher
+      'no': response_finalizer
+    fallback: knowledge_enricher
+  knowledge_enricher:
+    type: step
+    function: knowledge_enricher
+    timeout: 60.0
+    retries: 1
+  email_calculator:
+    type: step
+    function: email_calculator
+    timeout: 60.0
+    retries: 1
+  response_drafter:
+    type: step
+    function: response_drafter
+    timeout: 60.0
+    retries: 1
+  response_finalizer:
+    type: step
+    function: response_finalizer
+    timeout: 30.0
+    retries: 1
+edges:
+- from: start
+  to: email_extractor
+- from: email_extractor
+  to: email_classifier
+- from: email_classifier
+  to: route_decisions
+- from: knowledge_enricher
+  to: email_calculator
+- from: email_calculator
+  to: response_drafter
+- from: response_drafter
+  to: response_finalizer
+- from: response_finalizer
+  to: end
+- from: route_decisions
+  to: knowledge_enricher
+- from: route_decisions
+  to: response_finalizer
+scaffold:
+  state_fields:
+    email_raw: str
+    email_extraction: EmailExtraction
+    classification: EmailClassification
+    route_decisions: object
+    knowledge_enrichment: KnowledgeEnrichment
+    calculation_results: CalculationResult
+    draft_email: DraftEmail
+    final_email: FinalEmail
+  agents:
+    email_extractor:
+      system_prompt: 'You extract structured data from an incoming email.
+
+        Read the raw email text provided by the user.
+
+        Produce an EmailExtraction object capturing key fields needed downstream (sender,
+        subject, and intent-bearing details).
+
+        Preserve the original raw email text.
+
+        '
+      output_type: EmailExtraction
+      output_fields:
+        email_raw: str
+        email_extraction: EmailExtraction
+      reads:
+      - text
+      writes:
+      - email_raw
+      - email_extraction
+    email_classifier:
+      system_prompt: 'Classify the email''s intent and determine which downstream
+        steps are needed.
+
+        Output an EmailClassification plus a route_decisions object with boolean flags:
+
+        - needs_knowledge_loading
+
+        - needs_calculation
+
+        - needs_response_draft
+
+        Be conservative: if unsure, set needs_response_draft="yes".
+
+        '
+      output_type: EmailClassifierOut
+      output_fields:
+        classification: EmailClassification
+        route_decisions: object
+      reads:
+      - email_raw
+      - email_extraction
+      writes:
+      - classification
+      - route_decisions
+    knowledge_enricher:
+      system_prompt: 'Optionally enrich the email with knowledge needed to craft a
+        response.
+
+        Use classification and extracted email details.
+
+        If needs_knowledge_loading is false, return a KnowledgeEnrichment indicating
+        no additional knowledge (but keep the shape valid).
+
+        '
+      output_type: KnowledgeEnricherOut
+      output_fields:
+        knowledge_enrichment: KnowledgeEnrichment
+      reads:
+      - classification
+      - email_extraction
+      - text
+      writes:
+      - knowledge_enrichment
+    email_calculator:
+      system_prompt: 'Optionally perform any required calculations to support the
+        response.
+
+        Use classification, email_extraction, and knowledge_enrichment.
+
+        If needs_calculation is false, return a CalculationResult that indicates no
+        calculations were performed (but keep the shape valid).
+
+        '
+      output_type: EmailCalculatorOut
+      output_fields:
+        calculation_results: CalculationResult
+      reads:
+      - classification
+      - email_extraction
+      - knowledge_enrichment
+      writes:
+      - calculation_results
+    response_drafter:
+      system_prompt: 'Draft a response email based on extracted email info, classification,
+        knowledge enrichment, and calculation results.
+
+        If drafting is not needed (route_decisions.needs_response_draft is false),
+        produce a minimal safe acknowledgement or no-op draft while keeping DraftEmail
+        shape valid.
+
+        '
+      output_type: ResponseDrafterOut
+      output_fields:
+        draft_email: DraftEmail
+      reads:
+      - email_extraction
+      - classification
+      - knowledge_enrichment
+      - calculation_results
+      writes:
+      - draft_email
+    response_finalizer:
+      system_prompt: 'Finalize the drafted response into a final email.
+
+        Ensure the message is coherent and references key extracted fields when appropriate.
+
+        '
+      output_type: ResponseFinalizerOut
+      output_fields:
+        final_email: FinalEmail
+      reads:
+      - draft_email
+      - email_extraction
+      - classification
+      writes:
+      - final_email

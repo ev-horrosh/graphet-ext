@@ -1,0 +1,50 @@
+# AI classify → always enrich via KnowledgeAgent → draft reply
+name: doc_request
+version: 1
+state_model: DocRequestState
+input_model: DocRequestInput
+output_model: DocRequestResult
+nodes:
+  doc_classify:
+    type: step
+    function: doc_classify
+    timeout: 45.0
+    retries: 1
+  route_needs_kb:
+    type: route
+    selector: state.needs_kb
+    routes:
+      "yes": doc_load_kb
+      "no": doc_draft_clarify
+    fallback: doc_load_kb
+  doc_load_kb:
+    type: step
+    function: doc_load_kb
+    timeout: 90.0
+    retries: 1
+  doc_draft:
+    type: step
+    function: doc_draft
+    timeout: 60.0
+    retries: 1
+  doc_draft_clarify:
+    type: step
+    function: doc_draft_clarify
+    timeout: 45.0
+  doc_finish:
+    type: step
+    function: doc_finish
+    timeout: 15.0
+edges:
+  - from: start
+    to: doc_classify
+  - from: doc_classify
+    to: route_needs_kb
+  - from: doc_load_kb
+    to: doc_draft
+  - from: doc_draft
+    to: doc_finish
+  - from: doc_draft_clarify
+    to: doc_finish
+  - from: doc_finish
+    to: end

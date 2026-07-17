@@ -1,0 +1,47 @@
+name: booking_request
+version: 1
+state_model: BookingState
+input_model: BookingInput
+output_model: BookingResult
+nodes:
+  book_extract:
+    type: step
+    function: book_extract
+    timeout: 45.0
+    retries: 1
+  route_clarity:
+    type: route
+    selector: state.clarity
+    routes:
+      clear: book_load_hours
+      unclear: book_draft_clarify
+    fallback: book_draft_clarify
+  book_load_hours:
+    type: step
+    function: book_load_hours
+    timeout: 45.0
+  book_draft_confirm:
+    type: step
+    function: book_draft_confirm
+    timeout: 60.0
+  book_draft_clarify:
+    type: step
+    function: book_draft_clarify
+    timeout: 45.0
+  book_finish:
+    type: step
+    function: book_finish
+    timeout: 15.0
+edges:
+  - from: start
+    to: book_extract
+  - from: book_extract
+    to: route_clarity
+  - from: book_load_hours
+    to: book_draft_confirm
+  - from: book_draft_confirm
+    to: book_finish
+  - from: book_draft_clarify
+    to: book_finish
+  - from: book_finish
+    to: end

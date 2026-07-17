@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "graphet-ext"
+version = "0.1.0a1"
+description = "History, knowledge, and context helpers for graphet SMB apps"
+readme = "README.md"
+requires-python = ">=3.13"
+# graphet required so WorkflowSpec validation always works (YAML creator, etc.)
+dependencies = [
+  "graphet[serve] @ git+https://github.com/ev-horrosh/graphet.git@v0.1.0",
+  "pyyaml>=6",
+]
+
+[project.optional-dependencies]
+# Optional local engine pin (uncomment for path override):
+# [tool.uv.sources]
+# graphet = { path = "/home/ev/ai-business/graphet", editable = true }
+ai = [
+  "pydantic-ai>=2.2",  # Agent("openai:gpt-5.4-nano", ...) — needs OPENAI_API_KEY
+  "openai>=1.40",
+  "python-dotenv>=1.0",
+]
+dev = ["pytest>=8", "pytest-asyncio>=0.24", "python-dotenv>=1.0"]
+
+[project.scripts]
+graphet-ext = "graphet_ext.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+asyncio_mode = "auto"
+testpaths = ["tests"]

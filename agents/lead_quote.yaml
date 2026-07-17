@@ -1,0 +1,41 @@
+name: lead_quote
+version: 1
+state_model: LeadQuoteState
+input_model: LeadQuoteInput
+output_model: LeadQuoteResult
+nodes:
+  fix_fields:
+    type: extract_validate_repair
+    extract: lead_extract_fields
+    validate: lead_validate_fields
+    repair: lead_repair_fields
+    max_iters: 2
+    on_fail: lead_finish
+  draft_quote:
+    type: step
+    function: lead_draft_quote
+    timeout: 60.0
+    retries: 1
+  human_review:
+    type: human_gate
+    approve_to: lead_finish
+    reject_to: lead_revise_quote
+  lead_revise_quote:
+    type: step
+    function: lead_revise_quote
+    timeout: 60.0
+  lead_finish:
+    type: step
+    function: lead_finish
+    timeout: 15.0
+edges:
+  - from: start
+    to: fix_fields
+  - from: fix_fields
+    to: draft_quote
+  - from: draft_quote
+    to: human_review
+  - from: lead_revise_quote
+    to: human_review
+  - from: lead_finish
+    to: end

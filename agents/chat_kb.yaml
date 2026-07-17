@@ -1,0 +1,37 @@
+# Site chat: KnowledgeAgent → code-execution calc → grounded reply
+name: chat_kb
+version: 1
+state_model: ChatState
+input_model: ChatInput
+output_model: ChatResult
+nodes:
+  chat_load_kb:
+    type: step
+    function: chat_load_kb
+    timeout: 90.0
+    retries: 1
+  chat_calculate:
+    type: step
+    function: chat_calculate
+    timeout: 60.0
+    retries: 1
+  chat_reply:
+    type: step
+    function: chat_reply
+    timeout: 60.0
+    retries: 1
+  chat_finish:
+    type: step
+    function: chat_finish
+    timeout: 15.0
+edges:
+  - from: start
+    to: chat_load_kb
+  - from: chat_load_kb
+    to: chat_calculate
+  - from: chat_calculate
+    to: chat_reply
+  - from: chat_reply
+    to: chat_finish
+  - from: chat_finish
+    to: end

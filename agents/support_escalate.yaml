@@ -1,0 +1,39 @@
+name: support_escalate
+version: 1
+state_model: EscalateState
+input_model: EscalateInput
+output_model: EscalateResult
+nodes:
+  esc_cheap_pass:
+    type: step
+    function: esc_cheap_pass
+    timeout: 45.0
+  route_quality:
+    type: route
+    selector: state.quality
+    routes:
+      ok: esc_finish
+      weak: esc_strong_pass
+    fallback: esc_strong_pass
+  esc_strong_pass:
+    type: step
+    function: esc_strong_pass
+    timeout: 90.0
+    retries: 1
+  human_escalation:
+    type: human_gate
+    approve_to: esc_finish
+    reject_to: esc_finish
+  esc_finish:
+    type: step
+    function: esc_finish
+    timeout: 15.0
+edges:
+  - from: start
+    to: esc_cheap_pass
+  - from: esc_cheap_pass
+    to: route_quality
+  - from: esc_strong_pass
+    to: human_escalation
+  - from: esc_finish
+    to: end
